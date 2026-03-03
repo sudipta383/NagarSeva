@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CITIZEN
+  OFFICIAL
+  ADMIN
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  REJECTED
+}
+
+enum ComplaintCategory {
+  POTHOLE
+  WATER_SUPPLY
+  ELECTRICITY
+  GARBAGE
+  DRAINAGE
+  STREET_LIGHT
+  ROAD_DAMAGE
+  ENCROACHMENT
+  NOISE
+  OTHER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  password     String
+  name         String
+  phone        String?
+  role         Role       @default(CITIZEN)
+  wardId       String?
+  ward         Ward?      @relation(fields: [wardId], references: [id])
+  complaints   Complaint[] @relation("ComplaintAuthor")
+  assigned     Complaint[] @relation("ComplaintAssignee")
+  comments     Comment[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("users")
+}
+
+model Ward {
+  id          String      @id @default(cuid())
+  name        String
+  number      Int         @unique
+  zone        String
+  complaints  Complaint[]
+  officials   User[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("wards")
+}
+
+model Complaint {
+  id          String            @id @default(cuid())
+  title       String
+  description String
+  category    ComplaintCategory
+  status      ComplaintStatus   @default(OPEN)
+  priority    Priority          @default(MEDIUM)
+  latitude    Float?
+  longitude   Float?
+  address     String
+  authorId    String
+  author      User              @relation("ComplaintAuthor", fields: [authorId], references: [id])
+  assigneeId  String?
+  assignee    User?             @relation("ComplaintAssignee", fields: [assigneeId], references: [id])
+  wardId      String?
+  ward        Ward?             @relation(fields: [wardId], references: [id])
+  attachments Attachment[]
+  comments    Comment[]
+  resolvedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([wardId])
+  @@index([authorId])
+  @@map("complaints")
+}
+
+model Attachment {
+  id          String    @id @default(cuid())
+  url         String
+  filename    String
+  mimetype    String
+  size        Int
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@map("attachments")
+}
+
+model Comment {
+  id          String    @id @default(cuid())
+  content     String
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id])
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("comments")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("notifications")
+}
